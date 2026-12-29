@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhotoCull — 工作照片智能筛选工具</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">PhotoCull</div>
+        <div class="brand-sub">工作照片智能筛选工具</div>
+      </div>
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="config">1. 任务配置</button>
+        <button class="nav-btn" data-tab="review">2. 进度与废片复核</button>
+        <button class="nav-btn" data-tab="bridge">3. 场景与路径 C 中转</button>
+        <button class="nav-btn" data-tab="ranking">4. 总分排行与微调</button>
+        <button class="nav-btn" data-tab="archive">5. Top N 归档与撤销</button>
+      </nav>
+      <div class="offline-badge">🔒 默认 100% 离线运行</div>
+    </aside>
+
+    <main class="workspace">
+      <!-- Step 1: Config -->
+      <section id="tab-config" class="panel active">
+        <h1>1. 任务配置</h1>
+        <p class="desc">选择工作照片源目录，设置时间断层与聚类敏感度，点击开始执行本地初筛。</p>
+        <div class="card form-grid">
+          <label>源照片文件夹路径</label>
+          <div class="path-row">
+            <input id="inputDir" type="text" placeholder="例如：D:\2026会议照片" />
+            <button id="btnBrowseInput" type="button" class="btn">浏览…</button>
+          </div>
+          <label>输出目录（留空则自动建在源目录下）</label>
+          <div class="path-row">
+            <input id="outputDir" type="text" placeholder="可选" />
+            <button id="btnBrowseOutput" type="button" class="btn">浏览…</button>
+          </div>
+          <label>项目时间间隔阈值（分钟）</label>
+          <input id="gapMinutes" type="number" value="120" min="5" max="1440" />
+          <label>二级场景聚类阈值（0.15 高精度分场 ~ 0.28 默认）</label>
+          <div class="path-row">
+            <input id="clusterThreshold" type="number" value="0.28" step="0.02" min="0.10" max="0.60" />
+            <button id="btnPresetTight" type="button" class="btn small">0.15 高精度</button>
+            <button id="btnPresetDefault" type="button" class="btn small">0.28 默认</button>
+          </div>
+          <label class="checkbox-row"><input id="recursive" type="checkbox" /> 递归扫描子目录</label>
+          <label class="checkbox-row"><input id="burstDedup" type="checkbox" checked /> 自动标记 2 秒内连拍重复</label>
+        </div>
+        <div class="actions">
+          <button id="btnStart" class="btn primary">开始扫描与本地初筛</button>
+          <span id="startStatus" class="status-text"></span>
+        </div>
+      </section>
+
+      <!-- Step 2: Progress & Reject Review -->
+      <section id="tab-review" class="panel">
+        <h1>2. 初筛进度与废片复核</h1>
+        <div class="card">
+          <div class="progress-header">
+            <span id="progStage">等待开始</span>
+            <span id="progPercent">0%</span>
+          </div>
+          <div class="progress-track"><div id="progBar" class="progress-fill"></div></div>
+          <div id="progMsg" class="status-text">尚未运行任务</div>
+        </div>
+        <div class="toolbar">
+          <div id="rejectSummary" class="status-text">待复核废片：0 张</div>
+          <div class="actions">
+            <select id="disposeMode">
+              <option value="quarantine">移入 _废片隔离区（推荐）</option>
+              <option value="keep">仅保留标记不移动</option>
+              <option value="trash">移入系统回收站（send2trash）</option>
+            </select>
+            <button id="btnDispose" class="btn danger">执行废片处置</button>
+          </div>
+        </div>
+        <div id="rejectGrid" class="thumb-grid"></div>
+      </section>
+
+      <!-- Step 3: Scenes & Path B / Path C AI Scoring -->
+      <section id="tab-bridge" class="panel">
+        <h1>3. 场景与 AI 精排（路径 B 直连 / 路径 C 中转）</h1>
+        <p class="desc">支持完全离线的路径 C（网格拼图 + 自用网页大模型中转），或显式授权后的路径 B（OpenAI 兼容 API / 本地 Ollama 直连）。</p>
+
+        <div class="card">
+          <h3>路径 B：OpenAI 兼容视觉 API / 本地 Ollama 直连（可选，默认关闭）</h3>
+          <div class="form-grid">
+            <label>Base URL</label>
+            <input id="apiBaseUrl" type="text" placeholder="例如：http://127.0.0.1:11434/v1 或 https://api.openai.com/v1" />
+            <label>API Key（本地 Ollama 可留空）</label>
+            <input id="apiKey" type="password" placeholder="sk-..." />
+            <label>多模态模型名称</label>
+            <input id="apiModel" type="text" placeholder="例如：qwen2.5vl:7b / gpt-4o-mini / gemini-2.5-flash" />
+            <label class="checkbox-row">
+              <input id="apiConsent" type="checkbox" />
+              <strong>我已确认并显式授权将低清网格拼图发送至上述接口（未勾选时软件 100% 离线，绝不外发数据）</strong>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="btnOllamaPreset" class="btn">一键填入本地 Ollama 预设</button>
+            <button id="btnApiTest" class="btn">连通性测试</button>
+            <button id="btnApiRun" class="btn primary">开始 API 精排（支持断点续跑）</button>
+          </div>
+          <div id="apiStatus" class="status-text"></div>
+        </div>
+
+        <div class="card two-col">
+          <div>
+            <h3>路径 C ①：导出拼图送审包（零联网）</h3>
+            <div class="inline-fields">
+              <label>列数 <input id="gridCols" type="number" value="3" min="2" max="4" /></label>
+              <label>行数 <input id="gridRows" type="number" value="3" min="2" max="4" /></label>
+              <label>单批上限 <input id="batchLimit" type="number" value="10" min="1" max="50" /></label>
+            </div>
+            <div class="actions">
+              <button id="btnExportSheets" class="btn primary">一键生成拼图包</button>
+              <button id="btnOpenSheets" class="btn">打开拼图文件夹</button>
+              <button id="btnCopyPrompt" class="btn">一键复制提示词</button>
+            </div>
+            <div id="exportStatus" class="status-text"></div>
+            <textarea id="promptBox" rows="8" readonly placeholder="导出后此处显示标准提示词..."></textarea>
+          </div>
+          <div>
+            <h3>② 粘贴 LLM 返回结果并解析</h3>
+            <textarea id="llmPaste" rows="11" placeholder="粘贴大模型返回的 CSV / Markdown 表格 / JSON（允许包含前后寒暄文字）..."></textarea>
+            <div class="actions">
+              <button id="btnParseResults" class="btn primary">解析并增量合并评分</button>
+            </div>
+            <div id="parseStatus" class="status-text"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 4: Ranking & Fixable Badges -->
+      <section id="tab-ranking" class="panel">
+        <h1>4. 总分排行榜与微调审阅</h1>
+        <div class="toolbar">
+          <select id="sceneFilter"><option value="">全部场景</option></select>
+          <button id="btnRefreshRanking" class="btn">刷新列表</button>
+        </div>
+        <div id="rankingGrid" class="thumb-grid"></div>
+      </section>
+
+      <!-- Step 5: Archive & Undo -->
+      <section id="tab-archive" class="panel">
+        <h1>5. Top N 一键归档与撤销</h1>
+        <div class="card form-grid">
+          <label>每场景精选数量 Top N</label>
+          <input id="topN" type="number" value="3" min="1" max="50" />
+          <label>文件操作模式</label>
+          <select id="transferMode">
+            <option value="copy">复制（安全默认，保留原片）</option>
+            <option value="move">移动（记录日志可一键撤销）</option>
+          </select>
+          <label>文件同步范围</label>
+          <select id="fileMode">
+            <option value="paired">PNG + RAW 成对同步（推荐）</option>
+            <option value="png_only">仅 PNG</option>
+            <option value="raw_only">仅 RAW</option>
+          </select>
+          <label>未入选合格余片处置</label>
+          <select id="remainderMode">
+            <option value="keep">保留在原位置不动（默认）</option>
+            <option value="move_backup">移入 _其余备选</option>
+            <option value="trash">移入系统回收站</option>
+          </select>
+          <label class="checkbox-row"><input id="includeFixable" type="checkbox" checked /> 包含可微调修复高分片</label>
+        </div>
+        <div class="actions">
+          <button id="btnArchive" class="btn primary">执行 Top N 归档</button>
+          <button id="btnUndo" class="btn danger">一键撤销上次操作</button>
+        </div>
+        <div id="archiveStatus" class="status-text"></div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

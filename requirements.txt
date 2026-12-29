@@ -1,0 +1,30 @@
+# PhotoCull lightweight dependencies (Strictly NO PyTorch / TensorFlow / CUDA)
+
+# Core numeric & image processing
+numpy>=1.26.0,<3.0.0
+Pillow>=10.3.0
+opencv-python-headless>=4.9.0.80
+rawpy>=0.21.0
+ExifRead>=3.0.0
+
+# Lightweight local AI inference & clustering
+onnxruntime>=1.18.0
+mediapipe>=0.10.14
+scikit-learn>=1.4.0
+
+# Safe file deletion (Windows Recycle Bin)
+send2trash>=1.8.3
+
+# Model download & HTTP utilities
+requests>=2.31.0
+tqdm>=4.66.0
+
+# Backend API & Desktop GUI (used in Phase 3-4, kept lightweight)
+fastapi>=0.111.0
+uvicorn>=0.30.0
+pydantic>=2.7.0
+httpx>=0.27.0
+pywebview>=5.1
+
+# Testing
+pytest>=8.2.0

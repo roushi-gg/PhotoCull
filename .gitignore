@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.photocull_cache/
+dist/
+build/
+models/*.onnx
+models/*.task
+*.db
+*.sqlite
+*.sqlite3
